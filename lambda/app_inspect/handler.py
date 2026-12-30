@@ -1,8 +1,8 @@
 import base64
 import json
+import boto3
 from typing import Any, Callable
 
-from openai import OpenAI
 from slack_sdk import WebClient
 from slack_sdk.signature import SignatureVerifier
 
@@ -33,7 +33,7 @@ def _build_moderation_executor(
         log_info(context, action="start_moderation", text_length=len(text))
         inference_timer = Timer()
 
-        if cfg.use_mock_openai:
+        if cfg.use_mock_bedrock:
             is_mock_violation = "違反" in text
             result = ModerationResult(
                 is_violation=is_mock_violation,
@@ -64,12 +64,12 @@ def _build_moderation_executor(
             except Exception as e:
                 log_error(context, action="fetch_local_rules", error=e)
 
-            openai_client = OpenAI(api_key=cfg.openai_api_key)
+            bedrock_client = boto3.client("bedrock-runtime", region_name=cfg.bedrock_region)
             log_info(context, action="info_text", text=text[:20]) # 違反対象のメッセージ最初の20文字を記録
             
             result = run_moderation(
-                openai_client,
-                cfg.openai_model,
+                bedrock_client,
+                cfg.bedrock_model_id,
                 text,
                 extra_articles=extra_articles,
             )

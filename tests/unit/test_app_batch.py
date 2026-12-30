@@ -59,7 +59,7 @@ class TestIterChannelMessages:
 
 class TestHandlerDryRun:
     def test_dry_run_no_notion_write(self, monkeypatch):
-        monkeypatch.setenv("USE_MOCK_OPENAI", "true")
+        monkeypatch.setenv("USE_MOCK_BEDROCK", "true")
         monkeypatch.setenv("BATCH_MAX_MESSAGES_PER_INVOKE", "10")
         monkeypatch.setenv("BATCH_SLEEP_MS", "0")
 
@@ -69,11 +69,10 @@ class TestHandlerDryRun:
              patch("app_batch.handler.iter_channel_messages") as mock_iter:
 
             cfg = MagicMock()
-            cfg.use_mock_openai = True
+            cfg.use_mock_bedrock = True
             cfg.max_messages_per_invoke = 10
             cfg.sleep_ms = 0
             cfg.slack_bot_token = "xoxb-test"
-            cfg.openai_api_key = "sk-test"
             cfg.notion_api_key = "secret_notion"
             cfg.notion_db_id = "db_id"
             cfg.notion_articles_db_id = "articles_db_id"
@@ -106,8 +105,8 @@ class TestHandlerDryRun:
 
 def test_moderate_passes_model_to_run_moderation(mocker):
     cfg = MagicMock()
-    cfg.use_mock_openai = False
-    cfg.openai_model = "gpt-5.1-mini"
+    cfg.use_mock_bedrock = False
+    cfg.bedrock_model_id = "amazon.nova-lite-v1:0"
     cfg.guidelines_text = "guideline"
 
     run_mock = mocker.patch("app_batch.handler.run_moderation")
@@ -126,6 +125,6 @@ def test_moderate_passes_model_to_run_moderation(mocker):
 
     run_mock.assert_called_once_with(
         mocker.ANY,
-        "gpt-5.1-mini",
+        "amazon.nova-lite-v1:0",
         "sample",
     )

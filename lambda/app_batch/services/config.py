@@ -1,27 +1,30 @@
 import os
 from dataclasses import dataclass
-from common.secret_manager import get_secret, get_parameter_by_name
+from common.secret_manager import get_parameter_by_name, get_secret
 
 
 @dataclass(frozen=True)
 class BatchConfig:
     slack_bot_token: str
 
-    openai_api_key: str
-    openai_model: str
+    bedrock_model_id: str
+    bedrock_region: str
 
     notion_api_key: str
     notion_db_id: str
     notion_articles_db_id: str
 
-    use_mock_openai: bool
+    use_mock_bedrock: bool
 
     max_messages_per_invoke: int
     sleep_ms: int
 
 
-def _get_env(name: str, default: str = "") -> str:
-    return os.getenv(name, default)
+def _get_env(name: str, default: str = "", required: bool = False) -> str:
+    value = os.getenv(name, default)
+    if required and not value:
+        raise RuntimeError(f"Missing env var: {name}")
+    return value
 
 
 def load_config(team_id: str) -> BatchConfig:
@@ -32,12 +35,12 @@ def load_config(team_id: str) -> BatchConfig:
 
     return BatchConfig(
         slack_bot_token=slack_bot_token,
-        openai_api_key=get_secret("OPENAI_API_KEY_PARAM_NAME"),
-        openai_model=_get_env("OPENAI_MODEL", default="gpt-4o-mini"),
+        bedrock_model_id=_get_env("BEDROCK_MODEL_ID", required=True),
+        bedrock_region=_get_env("BEDROCK_REGION", default=os.environ.get("AWS_REGION", "us-east-1")),
         notion_api_key=get_secret("NOTION_API_KEY_PARAM_NAME"),
         notion_db_id=_get_env("NOTION_DB_ID"),
         notion_articles_db_id=_get_env("NOTION_ARTICLES_DB_ID"),
-        use_mock_openai=_get_env("USE_MOCK_OPENAI", default="false").lower() == "true",
+        use_mock_bedrock=_get_env("USE_MOCK_BEDROCK", default="false").lower() == "true",
         max_messages_per_invoke=int(_get_env("BATCH_MAX_MESSAGES_PER_INVOKE", default="2000")),
         sleep_ms=int(_get_env("BATCH_SLEEP_MS", default="100")),
     )

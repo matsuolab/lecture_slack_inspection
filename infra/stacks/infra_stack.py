@@ -77,12 +77,20 @@ class InfraStack(Stack):
             description="Scopes used by /slack/oauth/start. Must match your app settings",
         )
 
-        openai_api_key_param_name = CfnParameter(
+        bedrock_model_id = CfnParameter(
             self,
-            "OpenAIApiKeyParamName",
+            "BedrockModelId",
             type="String",
-            default="/openai/api/key",
-            description="SSM Parameter name for OpenAI API Key (SecureString).",
+            default="amazon.nova-lite-v1:0",
+            description="Amazon Bedrock foundation model ID used for Slack post moderation.",
+        )
+
+        bedrock_region = CfnParameter(
+            self,
+            "BedrockRegion",
+            type="String",
+            default="us-east-1",
+            description="AWS region where the selected Amazon Bedrock model is enabled.",
         )
 
         notion_api_key_param_name = CfnParameter(
@@ -132,23 +140,6 @@ class InfraStack(Stack):
             description="Notion Database ID for WS list master (team_id <-> workspace mapping).",
         )
             
-        openai_model = CfnParameter(
-            self,
-            "OpenAIModel",
-            type="String",
-            default="gpt-4o-mini",
-            description="OpenAI model name for content moderation.",
-        )
-
-        detection_mode = CfnParameter(
-            self,
-            "DetectionMode",
-            type="String",
-            default="auto",
-            allowed_values=["auto", "llm_score", "decisions", "luna"],
-            description="Violation detection mode (auto, llm_score, decisions, luna; auto resolves to llm_score if OPENAI_MODEL is gpt-4o-mini, otherwise decisions).",
-        )
-
         min_severity_to_alert = CfnParameter(
             self,
             "MinSeverityToAlert",
@@ -196,17 +187,16 @@ class InfraStack(Stack):
             environment={
                 "SLACK_INSTALLATION_PARAM_PREFIX": slack_installation_param_prefix.value_as_string,
                 "SLACK_SIGNING_SECRET_PARAM_NAME": slack_signing_secret_param_name.value_as_string,
-                "OPENAI_API_KEY_PARAM_NAME": openai_api_key_param_name.value_as_string,
                 "NOTION_API_KEY_PARAM_NAME": notion_api_key_param_name.value_as_string,
                 "NOTION_DB_ID": notion_db_id.value_as_string,
                 "NOTION_TEMPLATE_DB_ID": notion_template_db_id.value_as_string,
                 "NOTION_ARTICLES_DB_ID": notion_articles_db_id.value_as_string,
                 "NOTION_HEALTH_DB_ID": notion_health_db_id.value_as_string,
                 "NOTION_WS_LIST_DB_ID": notion_ws_list_db_id.value_as_string,
-                "OPENAI_MODEL": openai_model.value_as_string,
-                "DETECTION_MODE": detection_mode.value_as_string,
+                "BEDROCK_MODEL_ID": bedrock_model_id.value_as_string,
+                "BEDROCK_REGION": bedrock_region.value_as_string,
                 "MIN_SEVERITY_TO_ALERT": min_severity_to_alert.value_as_string,
-                "USE_MOCK_OPENAI": "false",
+                "USE_MOCK_BEDROCK": "false",
             },
         )
 
@@ -325,12 +315,12 @@ class InfraStack(Stack):
             log_retention=logs.RetentionDays.ONE_WEEK,
             environment={
                 "SLACK_INSTALLATION_PARAM_PREFIX": slack_installation_param_prefix.value_as_string,
-                "OPENAI_API_KEY_PARAM_NAME": openai_api_key_param_name.value_as_string,
+                "BEDROCK_MODEL_ID": bedrock_model_id.value_as_string,
+                "BEDROCK_REGION": bedrock_region.value_as_string,
                 "NOTION_API_KEY_PARAM_NAME": notion_api_key_param_name.value_as_string,
                 "NOTION_DB_ID": notion_db_id.value_as_string,
                 "NOTION_ARTICLES_DB_ID": notion_articles_db_id.value_as_string,
-                "DETECTION_MODE": detection_mode.value_as_string,
-                "USE_MOCK_OPENAI": "false",
+                "USE_MOCK_BEDROCK": "false",
                 "BATCH_MAX_MESSAGES_PER_INVOKE": "2000",
                 "BATCH_SLEEP_MS": "100",
             },
@@ -377,7 +367,6 @@ class InfraStack(Stack):
             resources=[
                 installation_param_arn,
                 get_param_arn(slack_signing_secret_param_name.value_as_string),
-                get_param_arn(openai_api_key_param_name.value_as_string),
                 get_param_arn(notion_api_key_param_name.value_as_string),
             ],
         )
@@ -386,6 +375,17 @@ class InfraStack(Stack):
         lambda_b.add_to_role_policy(runtime_policy)
         lambda_d.add_to_role_policy(runtime_policy)
         lambda_e.add_to_role_policy(runtime_policy)
+
+        bedrock_model_arn = (
+            f"arn:aws:bedrock:{bedrock_region.value_as_string}::foundation-model/"
+            f"{bedrock_model_id.value_as_string}"
+        )
+        bedrock_policy = iam.PolicyStatement(
+            actions=["bedrock:InvokeModel"],
+            resources=[bedrock_model_arn],
+        )
+        lambda_a.add_to_role_policy(bedrock_policy)
+        lambda_e.add_to_role_policy(bedrock_policy)
 
         oauth_policy = iam.PolicyStatement(
             actions=["ssm:GetParameter", "ssm:PutParameter"],

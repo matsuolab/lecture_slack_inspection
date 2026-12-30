@@ -67,9 +67,9 @@ Posts by users whose Slack `real_name` contains `松尾研` are skipped (staff a
 
 Two config sources, distinguished in `services/config.py`:
 - **Secrets** (signing secret, OpenAI key, Notion key) come from AWS SSM Parameter Store via `common/secret_manager.py`, read by name (env var `FOO_PARAM_NAME` holds the SSM parameter path); values are cached in-process.
-- **Plain env vars** (set by CDK in `infra_stack.py`): `OPENAI_MODEL`, `NOTION_DB_ID`, `NOTION_ARTICLES_DB_ID` (条文マスタ), `NOTION_WS_LIST_DB_ID` (workspace list), `NOTION_TEMPLATE_DB_ID` (warning-message templates, `common/template_manager.py`), `NOTION_HEALTH_DB_ID` (per-Lambda run status, `common/health.py`), `MIN_SEVERITY_TO_ALERT`, `USE_MOCK_OPENAI`.
+- **Plain env vars** (set by CDK in `infra_stack.py`): `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, `NOTION_DB_ID`, `NOTION_ARTICLES_DB_ID` (条文マスタ), `NOTION_WS_LIST_DB_ID` (workspace list), `NOTION_TEMPLATE_DB_ID` (warning-message templates, `common/template_manager.py`), `NOTION_HEALTH_DB_ID` (per-Lambda run status, `common/health.py`), `MIN_SEVERITY_TO_ALERT`, `USE_MOCK_BEDROCK`.
 
-Per-workspace tokens are read at request time from `SLACK_INSTALLATION_PARAM_PREFIX/<team_id>/bot_token` and `.../<team_id>/alert_channel_id` — `load_config(team_id)` requires both or raises. The OpenAI model is **not** hardcoded; it comes from `OPENAI_MODEL`.
+Per-workspace tokens are read at request time from `SLACK_INSTALLATION_PARAM_PREFIX/<team_id>/bot_token` and `.../<team_id>/alert_channel_id` — `load_config(team_id)` requires both or raises. The Bedrock model and inference region come from `BEDROCK_MODEL_ID` and `BEDROCK_REGION`; Lambda uses its execution role credentials and does not require an API key.
 
 ### Notion integration
 

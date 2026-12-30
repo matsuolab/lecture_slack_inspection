@@ -30,7 +30,7 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
                                          │
                    ┌─────────────────────┼──────────────────────┐
                    ▼                     ▼                      ▼
-          SSM Parameter Store      OpenAI API              Notion API
+          SSM Parameter Store     Amazon Bedrock           Notion API
         (シークレット/トークン)    (違反判定)         (違反DB/条文/テンプレ/WS/health)
 ```
 
@@ -38,7 +38,7 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 - **公開エンドポイント**: API Gateway（REST API、ステージ名 `prod`）。
 - **定期実行**: EventBridge ルール（Lambda D を rate で起動）。
 - **状態の保存先**: Notion（違反 DB 等）。**AWS 側には永続データストアを持たない**（DynamoDB/S3 等なし）。シークレットのみ SSM Parameter Store。
-- **リージョン**: `ap-northeast-1`（東京。デプロイワークフローの `aws-region` より）。
+- **デプロイリージョン**: `ap-northeast-1`（東京。デプロイワークフローの `aws-region` より）。Bedrock 推論リージョンは CDK パラメータ `BedrockRegion` で指定（既定 `us-east-1`）。
 
 ---
 
@@ -101,7 +101,6 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | `/slack/client/secret` | Slack App Client Secret（OAuth） | `SlackClientSecretParamName` |
 | `/slack/oauth/state` | OAuth state 検証用シークレット | `OAuthStateSecretParamName` |
 | `/slack/oauth/allowed_team_ids` | インストール許可する team_id（カンマ区切り） | `OAuthAllowedTeamIdsParamName` |
-| `/openai/api/key` | OpenAI API キー | `OpenAIApiKeyParamName` |
 | `/notion/api/key` | Notion インテグレーションキー | `NotionApiKeyParamName` |
 
 ### ワークスペース別トークン（OAuth で自動 / 手動どちらも）
@@ -128,7 +127,8 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | `NotionTemplateDbId` | `""` | 警告/リマインドのテンプレ DB の ID |
 | `NotionHealthDbId` | `""` | ヘルスチェック状態 DB の ID |
 | `NotionWsListDbId` | `""` | team_id ↔ ワークスペースの対応 DB の ID |
-| `OpenAIModel` | `gpt-4o-mini` | 判定に使う OpenAI モデル名 |
+| `BedrockModelId` | `amazon.nova-lite-v1:0` | 判定に使う Bedrock foundation model ID |
+| `BedrockRegion` | `us-east-1` | Bedrock モデルを有効化した推論リージョン |
 | `MinSeverityToAlert` | `low` | アラート発火の最小 severity |
 | `ReminderHoursThreshold` | `48` | 警告から「期限超過」とみなすまでの時間 |
 | `RemindScheduleMinutes` | `5` | Lambda D の起動間隔（分） |
@@ -139,7 +139,7 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 ### Lambda 環境変数（参考・CDK が自動設定）
 
 各 Lambda には上記パラメータ名や DB ID に加え、固定値として以下が入る:
-- 全体: `USE_MOCK_OPENAI="false"`（A/E のみ。`true` にすると「違反」を含む文字列だけを違反扱いするモック判定になる）
+- 全体: `USE_MOCK_BEDROCK="false"`（A/E のみ。`true` にすると「違反」を含む文字列だけを違反扱いするモック判定になる）
 - Lambda E のみ: `BATCH_MAX_MESSAGES_PER_INVOKE="2000"`, `BATCH_SLEEP_MS="100"`
 
 ---
@@ -148,7 +148,8 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 
 CDK が各 Lambda に最小権限で付与（`infra_stack.py` セクション 7）:
 
-- **Lambda A / B / D / E**（`runtime_policy`）: `ssm:GetParameter` を、署名シークレット・OpenAI キー・Notion キー・`/slack/installation/*` に対してのみ許可。
+- **Lambda A / B / D / E**（`runtime_policy`）: `ssm:GetParameter` を、署名シークレット・Notion キー・`/slack/installation/*` に対してのみ許可。
+- **Lambda A / E**: 選択した Bedrock foundation model ARN に対する `bedrock:InvokeModel` を許可。
 - **Lambda C**（`oauth_policy`）: `ssm:GetParameter` + **`ssm:PutParameter`**（OAuth で取得した bot_token を書き込むため）を `/slack*` 配下に許可。
 - ログ出力は CDK が自動でロググループ権限を付与。
 
@@ -171,7 +172,7 @@ CDK が各 Lambda に最小権限で付与（`infra_stack.py` セクション 7�
 
 ### 0. 事前に手元に揃えるもの
 - Slack App の Signing Secret / Client ID / Client Secret / Bot Scopes
-- OpenAI API キー
+- Bedrock モデルへのアクセス権（選択リージョンでモデルを有効化）
 - Notion インテグレーションキーと、各 DB の ID（違反 / 条文 / テンプレ / health / WS リスト）
 - 復旧後に使う team_id ごとの bot_token・alert_channel_id（OAuth で再取得する場合は不要）
 

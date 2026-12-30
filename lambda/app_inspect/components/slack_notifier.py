@@ -72,13 +72,13 @@ def send_new_violation_alert(
         article_id=article_display_name,
     )
 
-    if cfg.use_mock_openai:
+    if cfg.use_mock_bedrock:
         detection_method = "Mock"
         confidence_for_ui = None
     else:
         raw_method = getattr(result, "method", None)
         detection_method = raw_method if isinstance(raw_method, str) and raw_method else "LLM"
-        confidence_for_ui = result.confidence if detection_method == "LLM" else None
+        confidence_for_ui = result.confidence if detection_method == "Bedrock" else None
 
     template_options = _load_warning_template_options(context, cfg)
 

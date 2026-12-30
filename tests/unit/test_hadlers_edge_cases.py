@@ -45,7 +45,7 @@ def test_inspect_retry_skip(mock_external_services, mock_config):
     assert resp["statusCode"] == 200
     assert resp["body"] == "ok"
     # OpenAIなどの外部APIが一切呼ばれていないことを確認
-    mock_external_services["openai"].chat.completions.create.assert_not_called()
+    mock_external_services["bedrock"].converse.assert_not_called()
 
 def test_inspect_url_verification(mock_external_services, mock_config):
     """Slack Appの初期設定時の url_verification イベントに対して challenge を返すことを確認"""

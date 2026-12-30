@@ -61,11 +61,11 @@ def mock_env(monkeypatch):
     """テスト実行時に必要な環境変数をセット"""
     monkeypatch.setenv("SLACK_SIGNING_SECRET", "secret")
     monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-test")
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setenv("NOTION_API_KEY", "secret_notion")
     monkeypatch.setenv("NOTION_DB_ID", "db_id")
     monkeypatch.setenv("ALERT_PRIVATE_CHANNEL_ID", "C_ADMIN")
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-4")
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0")
+    monkeypatch.setenv("BEDROCK_REGION", "us-east-1")
 
 
 @pytest.fixture
@@ -74,13 +74,13 @@ def mock_config(mocker):
     mock_conf = MagicMock()
     mock_conf.slack_signing_secret = "secret"
     mock_conf.slack_bot_token = "xoxb-test"
-    mock_conf.openai_api_key = "sk-test"
-    mock_conf.openai_model = "gpt-4"
+    mock_conf.bedrock_model_id = "amazon.nova-lite-v1:0"
+    mock_conf.bedrock_region = "us-east-1"
     mock_conf.notion_api_key = "secret_notion"
     mock_conf.notion_db_id = "db_id"
     mock_conf.notion_ws_list_db_id = "ws_list_db_id"
     mock_conf.min_severity_to_alert = "medium"
-    mock_conf.use_mock_openai = False
+    mock_conf.use_mock_bedrock = False
     mock_conf.alert_private_channel_id = "C_ADMIN"
     mock_conf.reply_prefix = "警告:"
 
@@ -98,7 +98,7 @@ def mock_external_services(mocker):
     mock_verifier.is_valid_request.return_value = False
 
     mock_slack_client = mocker.MagicMock()
-    mock_openai_client = mocker.MagicMock()
+    mock_bedrock_client = mocker.MagicMock()
     mock_notion_client = mocker.MagicMock()
     mock_notion_client.check_duplicate_violation.return_value = False
 
@@ -114,7 +114,7 @@ def mock_external_services(mocker):
     mocker.patch("app_inspect.handler.WebClient", return_value=mock_slack_client)
     mocker.patch("app_alert.handler.WebClient", return_value=mock_slack_client)
 
-    mocker.patch("app_inspect.handler.OpenAI", return_value=mock_openai_client)
+    mocker.patch("app_inspect.handler.boto3.client", return_value=mock_bedrock_client)
 
     mocker.patch("app_inspect.handler.NotionClient", return_value=mock_notion_client)
     mocker.patch("app_alert.handler.NotionClient", return_value=mock_notion_client)
@@ -122,7 +122,7 @@ def mock_external_services(mocker):
     return {
         "slack": mock_slack_client,
         "signature": mock_verifier,
-        "openai": mock_openai_client,
+        "bedrock": mock_bedrock_client,
         "notion": mock_notion_client,
     }
 

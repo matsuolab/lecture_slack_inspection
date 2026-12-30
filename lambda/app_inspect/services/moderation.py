@@ -1,5 +1,4 @@
 from typing import Optional
-from openai import OpenAI
 from .models import ModerationResult, normalize_result
 from .violation_detector import ViolationDetector
 
@@ -15,7 +14,7 @@ def _confidence_to_severity(confidence: float) -> str:
 
 
 def run_moderation(
-    client: OpenAI,
+    client,
     model: str,
     message_text: str,
     extra_articles: Optional[list] = None,
@@ -27,7 +26,7 @@ def run_moderation(
     """
     try:
         detector = ViolationDetector(
-            openai_client=client,
+            bedrock_client=client,
             judge_model=model,
         )
         result = detector.detect(message_text, extra_articles=extra_articles)

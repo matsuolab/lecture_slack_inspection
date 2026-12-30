@@ -31,7 +31,7 @@ def test_button_value_length_within_limit_on_actual_path(mocker):
     mock_detector_inst.detect.return_value = DetectionResult(
         is_violation=True,
         confidence=0.9,
-        method="LLM",
+        method="Bedrock",
         article_id="11-v",
         category="勧誘行為",
         reason="あ" * 1950,
@@ -50,7 +50,7 @@ def test_button_value_length_within_limit_on_actual_path(mocker):
 
     mock_cfg = MagicMock()
     mock_cfg.alert_private_channel_id = "C_ADMIN"
-    mock_cfg.use_mock_openai = False
+    mock_cfg.use_mock_bedrock = False
     mock_cfg.notion_template_db_id = None
 
     identity = SlackIdentity(
@@ -96,7 +96,7 @@ def test_button_value_length_exceeds_2000_when_rationale_is_long():
 
     mock_cfg = MagicMock()
     mock_cfg.alert_private_channel_id = "C_ADMIN"
-    mock_cfg.use_mock_openai = False
+    mock_cfg.use_mock_bedrock = False
     mock_cfg.notion_template_db_id = None
 
     identity = SlackIdentity(
@@ -114,7 +114,7 @@ def test_button_value_length_exceeds_2000_when_rationale_is_long():
         recommended_reply="削除を推奨します",
         confidence=0.9,
         article_id="11-v",
-        method="LLM",
+        method="Bedrock",
     )
 
     send_new_violation_alert(

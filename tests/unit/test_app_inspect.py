@@ -104,8 +104,8 @@ def test_run_moderation_passes_models_to_detector(mocker):
     )
 
     detector_cls.assert_called_once_with(
-        openai_client=ANY,
-        judge_model="gpt-4o-mini",
+        bedrock_client=ANY,
+        judge_model="amazon.nova-lite-v1:0",
     )
     detector_instance.detect.assert_called_once_with("hello", extra_articles=None)
     assert result.is_violation is False
@@ -113,19 +113,25 @@ def test_run_moderation_passes_models_to_detector(mocker):
 
 def test_violation_detector_uses_configured_models():
     client = MagicMock()
-    client.chat.completions.create.return_value = MagicMock(
-        choices=[MagicMock(message=MagicMock(content=json.dumps({"violation_score": 0, "confidence": 0.1, "reason": "ok"})))]
-    )
+    client.converse.return_value = {
+        "output": {
+            "message": {
+                "content": [
+                    {"text": json.dumps({"violation_score": 0, "confidence": 0.1, "reason": "ok"})}
+                ]
+            }
+        }
+    }
 
     detector = ViolationDetector(
-        openai_client=client,
-        judge_model="gpt-4o-mini",
+        bedrock_client=client,
+        judge_model="amazon.nova-lite-v1:0",
     )
 
-    detector._judge_by_llm("sample text", [{"id": "A-001", "article": "A-001", "content": "rule"}])
+    detector._judge_by_bedrock("sample text", [{"id": "A-001", "article": "A-001", "content": "rule"}])
 
-    chat_kwargs = client.chat.completions.create.call_args.kwargs
-    assert chat_kwargs["model"] == "gpt-4o-mini"
+    converse_kwargs = client.converse.call_args.kwargs
+    assert converse_kwargs["modelId"] == "amazon.nova-lite-v1:0"
 
 def _build_message_changed_event(
     *,
